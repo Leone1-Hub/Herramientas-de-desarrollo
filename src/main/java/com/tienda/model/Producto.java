@@ -14,7 +14,17 @@ public class Producto {
     @Column(nullable = false)
     private String nombre;
 
-    private String categoria;
+    /*
+     * La categoría ya no se almacena como texto.
+     * Cada producto referencia una categoría existente mediante categoria_id.
+     */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(
+            name = "categoria_id",
+            nullable = false,
+            foreignKey = @ForeignKey(name = "fk_productos_categoria")
+    )
+    private Categoria categoria;
 
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal precio;
@@ -25,7 +35,7 @@ public class Producto {
     public Producto() {
     }
 
-    public Producto(String nombre, String categoria,
+    public Producto(String nombre, Categoria categoria,
                     BigDecimal precio, int stock) {
         this.nombre = nombre;
         this.categoria = categoria;
@@ -49,11 +59,11 @@ public class Producto {
         this.nombre = nombre;
     }
 
-    public String getCategoria() {
+    public Categoria getCategoria() {
         return categoria;
     }
 
-    public void setCategoria(String categoria) {
+    public void setCategoria(Categoria categoria) {
         this.categoria = categoria;
     }
 

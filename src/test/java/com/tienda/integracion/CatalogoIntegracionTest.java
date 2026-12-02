@@ -18,35 +18,79 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class CatalogoIntegracionTest {
 
-    private static final RequestPostProcessor ADMIN = jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRADOR"));
+    private static final RequestPostProcessor ADMIN = jwt().authorities(
+            new SimpleGrantedAuthority("ROLE_ADMINISTRADOR")
+    );
 
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
 
     private long crear(String ruta, String body) throws Exception {
-        String r = mvc.perform(post(ruta).with(ADMIN).contentType(MediaType.APPLICATION_JSON).content(body))
+        String respuesta = mvc.perform(post(ruta).with(ADMIN)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(header().exists("Location"))
                 .andReturn().getResponse().getContentAsString();
-        return json.readTree(r).get("id").asLong();
+        return json.readTree(respuesta).get("id").asLong();
     }
 
     @Test
-    void productos_crudCompleto() throws Exception {
-        long id = crear("/api/productos", "{\"nombre\":\"Pan de molde\",\"categoria\":\"Panadería\",\"precio\":8.90,\"stock\":25}");
+    void productos_crudCompletoYRelacionConCategoria() throws Exception {
+        long categoriaId = crear(
+                "/api/categorias",
+                "{\"nombre\":\"Panadería integración\",\"descripcion\":\"Panificados\"}"
+        );
 
-        mvc.perform(get("/api/productos").with(ADMIN)).andExpect(status().isOk());
-        mvc.perform(get("/api/productos/" + id).with(ADMIN)).andExpect(jsonPath("$.nombre").value("Pan de molde"));
-        mvc.perform(put("/api/productos/" + id).with(ADMIN).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"nombre\":\"Pan de molde\",\"categoria\":\"Panadería\",\"precio\":9.50,\"stock\":30}"))
+        long productoId = crear(
+                "/api/productos",
+                "{\"nombre\":\"Pan de molde\",\"categoriaId\":" + categoriaId
+                        + ",\"precio\":8.90,\"stock\":25}"
+        );
+
+        mvc.perform(get("/api/productos").with(ADMIN))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.precio").value(9.5));
-        mvc.perform(post("/api/productos").with(ADMIN).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"nombre\":\"x\",\"precio\":-1,\"stock\":1}"))
+                .andExpect(jsonPath("$").isArray());
+
+        mvc.perform(get("/api/productos/" + productoId).with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Pan de molde"))
+                .andExpect(jsonPath("$.categoriaId").value((int) categoriaId))
+                .andExpect(jsonPath("$.categoria").value("Panadería integración"));
+
+        mvc.perform(put("/api/productos/" + productoId).with(ADMIN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Pan de molde\",\"categoriaId\":" + categoriaId
+                                + ",\"precio\":9.50,\"stock\":30}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.precio").value(9.5))
+                .andExpect(jsonPath("$.categoriaId").value((int) categoriaId));
+
+        mvc.perform(post("/api/productos").with(ADMIN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Producto inválido\",\"categoriaId\":999999,\"precio\":1,\"stock\":1}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("categoría")));
+
+        mvc.perform(post("/api/productos").with(ADMIN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Producto sin categoría\",\"precio\":1,\"stock\":1}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(delete("/api/productos/" + id).with(ADMIN)).andExpect(status().isNoContent());
-        mvc.perform(get("/api/productos/" + id).with(ADMIN)).andExpect(status().isNotFound());
-        mvc.perform(delete("/api/productos/" + id).with(ADMIN)).andExpect(status().isNotFound());
+
+        // La categoría no se puede borrar mientras el producto siga asociado.
+        mvc.perform(delete("/api/categorias/" + categoriaId).with(ADMIN))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("productos asociados")));
+
+        mvc.perform(delete("/api/productos/" + productoId).with(ADMIN))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/productos/" + productoId).with(ADMIN))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/productos/" + productoId).with(ADMIN))
+                .andExpect(status().isNotFound());
+
+        // Una vez eliminado el producto, la categoría ya puede eliminarse.
+        mvc.perform(delete("/api/categorias/" + categoriaId).with(ADMIN))
+                .andExpect(status().isNoContent());
     }
 
     @Test

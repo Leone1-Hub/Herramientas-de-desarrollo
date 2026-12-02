@@ -9,8 +9,14 @@ import java.math.BigDecimal;
 
 public interface Peticiones {
 
-    record ProductoRequest(String nombre, String categoria, BigDecimal precio, int stock) {
-        public Producto aEntidad() { return new Producto(nombre, categoria, precio, stock); }
+    /*
+     * La API recibe el identificador de una categoría existente.
+     * El servicio resuelve la entidad Categoria y la asigna al Producto.
+     */
+    record ProductoRequest(String nombre, Long categoriaId, BigDecimal precio, int stock) {
+        public Producto aEntidad() {
+            return new Producto(nombre, null, precio, stock);
+        }
     }
 
     record ClienteRequest(String nombre, String apellido, String dni, String telefono, String correo) {
