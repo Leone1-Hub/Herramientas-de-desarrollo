@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 
 @Component
 @RequiredArgsConstructor
@@ -26,6 +27,7 @@ public class CustomAuthenticationEntryPoint implements AuthenticationEntryPoint 
                          AuthenticationException authException) throws IOException {
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
                 HttpStatus.UNAUTHORIZED, "Se requiere autenticación");
+        problemDetail.setProperty("timestamp", Instant.now());
         try {
             problemDetail.setInstance(URI.create(request.getRequestURI()));
         } catch (Exception ignored) {
