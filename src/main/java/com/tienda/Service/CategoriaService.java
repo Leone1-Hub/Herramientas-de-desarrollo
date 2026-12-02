@@ -2,6 +2,8 @@ package com.tienda.Service;
 
 import com.tienda.model.Categoria;
 import com.tienda.repository.CategoriaRepository;
+import com.tienda.repository.ProductoRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -16,9 +18,12 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 public class CategoriaService {
 
     private final CategoriaRepository categoriaRepository;
+    private final ProductoRepository productoRepository;
 
-    public CategoriaService(CategoriaRepository categoriaRepository) {
+    public CategoriaService(CategoriaRepository categoriaRepository,
+                            ProductoRepository productoRepository) {
         this.categoriaRepository = categoriaRepository;
+        this.productoRepository = productoRepository;
     }
 
     @Transactional(readOnly = true)
@@ -61,12 +66,30 @@ public class CategoriaService {
 
     @Transactional
     public boolean eliminarCategoria(Long id) {
-        if (categoriaRepository.existsById(id)) {
-            categoriaRepository.deleteById(id);
-            return true;
+        if (!categoriaRepository.existsById(id)) {
+            return false;
         }
 
-        return false;
+        if (productoRepository.existsByCategoria_Id(id)) {
+            throw noSePuedeEliminarPorProductos(id);
+        }
+
+        try {
+            categoriaRepository.deleteById(id);
+            // Fuerza la ejecución del DELETE dentro de este método para poder
+            // traducir una posible violación concurrente de la FK a HTTP 409.
+            categoriaRepository.flush();
+            return true;
+        } catch (DataIntegrityViolationException ex) {
+            throw noSePuedeEliminarPorProductos(id);
+        }
+    }
+
+    private ResponseStatusException noSePuedeEliminarPorProductos(Long id) {
+        return new ResponseStatusException(
+                CONFLICT,
+                "No se puede eliminar la categoría con ID " + id + " porque tiene productos asociados."
+        );
     }
 
     private void validar(Categoria categoria) {

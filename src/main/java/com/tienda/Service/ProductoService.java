@@ -1,6 +1,8 @@
 package com.tienda.Service;
 
+import com.tienda.model.Categoria;
 import com.tienda.model.Producto;
+import com.tienda.repository.CategoriaRepository;
 import com.tienda.repository.ProductoRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -14,9 +16,12 @@ import java.util.List;
 public class ProductoService {
 
     private final ProductoRepository productoRepository;
+    private final CategoriaRepository categoriaRepository;
 
-    public ProductoService(ProductoRepository productoRepository) {
+    public ProductoService(ProductoRepository productoRepository,
+                           CategoriaRepository categoriaRepository) {
         this.productoRepository = productoRepository;
+        this.categoriaRepository = categoriaRepository;
     }
 
     @Transactional(readOnly = true)
@@ -34,27 +39,29 @@ public class ProductoService {
     }
 
     @Transactional
-    public Producto crearProducto(Producto producto) {
+    public Producto crearProducto(Producto producto, Long categoriaId) {
         validarProducto(producto);
 
         // El ID se genera automáticamente al registrar.
         producto.setId(null);
+        producto.setCategoria(obtenerCategoria(categoriaId));
 
         return productoRepository.save(producto);
     }
 
     @Transactional
-    public Producto actualizarProducto(Long id, Producto datosActualizados) {
-        validarProducto(datosActualizados);
-
+    public Producto actualizarProducto(Long id, Producto datosActualizados, Long categoriaId) {
         Producto productoExistente = productoRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "No se encontró el producto con ID: " + id
                 ));
 
+        validarProducto(datosActualizados);
+        Categoria categoria = obtenerCategoria(categoriaId);
+
         productoExistente.setNombre(datosActualizados.getNombre());
-        productoExistente.setCategoria(datosActualizados.getCategoria());
+        productoExistente.setCategoria(categoria);
         productoExistente.setPrecio(datosActualizados.getPrecio());
         productoExistente.setStock(datosActualizados.getStock());
 
@@ -71,6 +78,21 @@ public class ProductoService {
         }
 
         productoRepository.deleteById(id);
+    }
+
+    private Categoria obtenerCategoria(Long categoriaId) {
+        if (categoriaId == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El ID de la categoría es obligatorio"
+            );
+        }
+
+        return categoriaRepository.findById(categoriaId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "La categoría con ID " + categoriaId + " no existe"
+                ));
     }
 
     private void validarProducto(Producto producto) {

@@ -2,6 +2,7 @@ package com.tienda.Service;
 
 import com.tienda.dto.VentaRequest;
 import com.tienda.dto.VentaResponse;
+import com.tienda.model.Categoria;
 import com.tienda.model.Cliente;
 import com.tienda.model.DetalleVenta;
 import com.tienda.model.Producto;
@@ -35,7 +36,7 @@ class VentaServiceTest {
     @InjectMocks private VentaService ventaService;
 
     private static Producto producto(long id, String nombre, double precio, int stock) {
-        Producto p = new Producto(nombre, "Abarrotes", BigDecimal.valueOf(precio), stock);
+        Producto p = new Producto(nombre, new Categoria("Abarrotes", null), BigDecimal.valueOf(precio), stock);
         p.setId(id);
         return p;
     }

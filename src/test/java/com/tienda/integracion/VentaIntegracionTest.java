@@ -1,6 +1,8 @@
 package com.tienda.integracion;
 
+import com.tienda.model.Categoria;
 import com.tienda.model.Producto;
+import com.tienda.repository.CategoriaRepository;
 import com.tienda.repository.ProductoRepository;
 import com.tienda.repository.VentaRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -27,10 +29,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class VentaIntegracionTest {
 
-    private static final RequestPostProcessor CAJERO = jwt().authorities(new SimpleGrantedAuthority("ROLE_CAJERO"));
+    private static final RequestPostProcessor CAJERO = jwt().authorities(
+            new SimpleGrantedAuthority("ROLE_CAJERO")
+    );
 
     @Autowired private MockMvc mvc;
     @Autowired private ProductoRepository productos;
+    @Autowired private CategoriaRepository categorias;
     @Autowired private VentaRepository ventas;
 
     private Producto arroz;
@@ -38,8 +43,13 @@ class VentaIntegracionTest {
 
     @BeforeEach
     void crearProductos() {
-        arroz = productos.save(new Producto("Arroz test", "Abarrotes", new BigDecimal("4.50"), 10));
-        detergente = productos.save(new Producto("Detergente test", "Limpieza", new BigDecimal("11.50"), 3));
+        Categoria abarrotes = categorias.findByNombreIgnoreCase("Abarrotes")
+                .orElseGet(() -> categorias.save(new Categoria("Abarrotes", null)));
+        Categoria limpieza = categorias.findByNombreIgnoreCase("Limpieza")
+                .orElseGet(() -> categorias.save(new Categoria("Limpieza", null)));
+
+        arroz = productos.save(new Producto("Arroz test", abarrotes, new BigDecimal("4.50"), 10));
+        detergente = productos.save(new Producto("Detergente test", limpieza, new BigDecimal("11.50"), 3));
     }
 
     @AfterEach
