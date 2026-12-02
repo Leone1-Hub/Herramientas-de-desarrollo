@@ -82,8 +82,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.collectionVariables.unset(\"categoriaId\");",
                   "const n = String(Date.now());",
-                  "pm.collectionVariables.set(\"dniNuevo\", \"7\" + n.slice(-7));",
                   "pm.collectionVariables.set(\"sufijo\", n.slice(-6));"
                 ]
               }
@@ -94,8 +94,65 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
-                  "const j = pm.response.json();",
-                  "pm.collectionVariables.set(\"categoriaId\", j.id);"
+                  "if (pm.response.code === 201) {",
+                  "    const j = pm.response.json();",
+                  "    pm.test(\"La categoría tiene un ID\", () => pm.expect(j.id).to.be.a(\"number\"));",
+                  "    if (typeof j.id === \"number\") {",
+                  "        pm.collectionVariables.set(\"categoriaId\", j.id);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar categoría sin productos",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/categorias",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Temporal sin productos {{sufijoCategoriaVacia}}\",\n  \"descripcion\": \"Categoría temporal para probar eliminación sin productos\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"categoriaSinProductosId\");",
+                  "const n = String(Date.now());",
+                  "pm.collectionVariables.set(\"sufijoCategoriaVacia\", n.slice(-8));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    const j = pm.response.json();",
+                  "    pm.test(\"La categoría tiene un ID\", () => pm.expect(j.id).to.be.a(\"number\"));",
+                  "    if (typeof j.id === \"number\") {",
+                  "        pm.collectionVariables.set(\"categoriaSinProductosId\", j.id);",
+                  "    }",
+                  "}"
                 ]
               }
             }
@@ -343,14 +400,27 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"productoNuevoId\");"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
-                  "const j = pm.response.json();",
-                  "pm.test(\"Asigna un id nuevo\", () => pm.expect(j.id).to.be.a(\"number\"));",
-                  "pm.collectionVariables.set(\"productoNuevoId\", j.id);"
+                  "if (pm.response.code === 201) {",
+                  "    const j = pm.response.json();",
+                  "    pm.test(\"Asigna un id nuevo\", () => pm.expect(j.id).to.be.a(\"number\"));",
+                  "    if (typeof j.id === \"number\") {",
+                  "        pm.collectionVariables.set(\"productoNuevoId\", j.id);",
+                  "    }",
+                  "}"
                 ]
               }
             }
@@ -533,7 +603,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Responde 409\", () => pm.response.to.have.status(409));",
-                  "pm.test(\"Explica que existen productos asociados\", () => pm.expect(pm.response.json().detail).to.include(\"productos asociados\"));"
+                  "if (pm.response.code === 409) {",
+                  "    const respuesta = pm.response.json();",
+                  "    pm.test(\"Explica que existen productos asociados\", () => {",
+                  "        pm.expect(respuesta.detail).to.include(\"productos asociados\");",
+                  "    });",
+                  "}"
                 ]
               }
             }
@@ -584,7 +659,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{baseUrl}}/api/categorias/{{categoriaId}}",
+            "url": "{{baseUrl}}/api/categorias/{{categoriaSinProductosId}}",
             "description": ""
           },
           "event": [
@@ -604,7 +679,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{baseUrl}}/api/categorias/{{categoriaId}}",
+            "url": "{{baseUrl}}/api/categorias/999999",
             "description": ""
           },
           "event": [
@@ -2097,6 +2172,10 @@
       "value": ""
     },
     {
+      "key": "sufijoCategoriaVacia",
+      "value": ""
+    },
+    {
       "key": "productoNuevoId",
       "value": ""
     },
@@ -2106,6 +2185,10 @@
     },
     {
       "key": "categoriaId",
+      "value": ""
+    },
+    {
+      "key": "categoriaSinProductosId",
       "value": ""
     },
     {
