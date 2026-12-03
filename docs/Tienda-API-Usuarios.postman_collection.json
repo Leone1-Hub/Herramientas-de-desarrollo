@@ -1,0 +1,970 @@
+{
+ "info": {
+  "name": "Tienda - Usuarios, perfil y contraseña",
+  "description": "Ejecutar con Run collection (en orden). Requiere la API en {{baseUrl}} y el usuario admin sembrado al arrancar.",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "item": [
+  {
+   "name": "0. Login del administrador",
+   "item": [
+    {
+     "name": "Login administrador (guarda token)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/auth/login",
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"{{adminPassword}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+         "const j = pm.response.json();",
+         "pm.test(\"Rol ADMINISTRADOR\", () => pm.expect(j.rol).to.eql(\"ADMINISTRADOR\"));",
+         "pm.collectionVariables.set(\"token\", j.accessToken);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Mi perfil (GET /api/auth/me)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{baseUrl}}/api/auth/me",
+      "description": "Devuelve el usuario dueño del token."
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+         "const j = pm.response.json();",
+         "pm.test(\"Es el admin y NO trae la contraseña\", () => { pm.expect(j.username).to.eql(\"admin\"); pm.expect(j).to.not.have.property(\"password\"); });",
+         "pm.collectionVariables.set(\"adminId\", j.id);"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "1. CRUD de usuarios (solo ADMINISTRADOR)",
+   "item": [
+    {
+     "name": "Listar usuarios",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{baseUrl}}/api/usuarios",
+      "description": ""
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+         "const j = pm.response.json();",
+         "pm.test(\"Es una lista\", () => pm.expect(j).to.be.an(\"array\").that.is.not.empty);",
+         "pm.test(\"Ningún usuario expone la contraseña\", () => j.forEach(u => pm.expect(u).to.not.have.property(\"password\")));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Crear usuario CAJERO",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/usuarios",
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"username\": \"cajero{{sufijo}}\",\n  \"password\": \"Clave123\",\n  \"nombre\": \"Usuario de Prueba\",\n  \"telefono\": \"987654321\",\n  \"email\": \"cajero{{sufijo}}@tienda.pe\",\n  \"rol\": \"CAJERO\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.collectionVariables.set('sufijo', String(Date.now()).slice(-8));"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+         "const j = pm.response.json();",
+         "pm.test(\"Devuelve Location\", () => pm.response.to.have.header(\"Location\"));",
+         "pm.test(\"Rol CAJERO y sin contraseña\", () => { pm.expect(j.rol).to.eql(\"CAJERO\"); pm.expect(j).to.not.have.property(\"password\"); });",
+         "pm.collectionVariables.set(\"usuarioId\", j.id); pm.collectionVariables.set(\"usuarioNombre\", j.username);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Buscar usuario por id",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{baseUrl}}/api/usuarios/{{usuarioId}}",
+      "description": ""
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+         "const j = pm.response.json();",
+         "pm.test(\"Es el usuario creado\", () => pm.expect(j.username).to.eql(pm.collectionVariables.get(\"usuarioNombre\")));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Actualizar usuario",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/usuarios/{{usuarioId}}",
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"nombre\": \"Nombre Editado\",\n  \"telefono\": \"999111222\",\n  \"email\": \"editado{{sufijo}}@tienda.pe\",\n  \"rol\": \"CAJERO\",\n  \"estado\": true\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+         "const j = pm.response.json();",
+         "pm.test(\"Guarda los cambios\", () => pm.expect(j.nombre).to.eql(\"Nombre Editado\"));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Desactivar usuario (estado=false)",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/usuarios/{{usuarioId}}",
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"nombre\": \"Nombre Editado\",\n  \"email\": \"editado{{sufijo}}@tienda.pe\",\n  \"estado\": false\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+         "const j = pm.response.json();",
+         "pm.test(\"Queda inactivo\", () => pm.expect(j.estado).to.eql(false));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Una cuenta inactiva no puede iniciar sesión → 401",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/auth/login",
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"username\": \"{{usuarioNombre}}\",\n  \"password\": \"Clave123\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 401\", () => pm.response.to.have.status(401));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Username repetido → 409",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/usuarios",
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"username\": \"{{usuarioNombre}}\",\n  \"password\": \"Clave123\",\n  \"nombre\": \"Repetido\",\n  \"email\": \"otro{{sufijo}}@tienda.pe\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 409\", () => pm.response.to.have.status(409));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Rol inválido → 400",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/usuarios",
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"username\": \"rolmalo{{sufijo}}\",\n  \"password\": \"Clave123\",\n  \"nombre\": \"X\",\n  \"email\": \"rm{{sufijo}}@tienda.pe\",\n  \"rol\": \"DUEÑO\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 400\", () => pm.response.to.have.status(400));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Usuario inexistente → 404",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{baseUrl}}/api/usuarios/999999",
+      "description": ""
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 404\", () => pm.response.to.have.status(404));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "El único administrador no se puede eliminar → 409",
+     "request": {
+      "method": "DELETE",
+      "header": [],
+      "url": "{{baseUrl}}/api/usuarios/{{adminId}}",
+      "description": ""
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 409\", () => pm.response.to.have.status(409));",
+         "pm.test(\"Explica el motivo\", () => pm.expect(pm.response.json().detail).to.include(\"administrador activo\"));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Eliminar usuario → 204",
+     "request": {
+      "method": "DELETE",
+      "header": [],
+      "url": "{{baseUrl}}/api/usuarios/{{usuarioId}}",
+      "description": ""
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 204\", () => pm.response.to.have.status(204));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Usuario eliminado → 404",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{baseUrl}}/api/usuarios/{{usuarioId}}",
+      "description": ""
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 404\", () => pm.response.to.have.status(404));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "2. Cajero: perfil y cambio de contraseña",
+   "item": [
+    {
+     "name": "Registro público (siempre CAJERO)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/auth/registro",
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"username\": \"caja{{sufijo}}\",\n  \"password\": \"Clave123\",\n  \"nombre\": \"Ana Cajera\",\n  \"email\": \"caja{{sufijo}}@tienda.pe\",\n  \"rol\": \"ADMINISTRADOR\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.collectionVariables.set('sufijo', String(Date.now()).slice(-8));"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+         "const j = pm.response.json();",
+         "pm.test(\"Aunque pida ADMINISTRADOR se crea CAJERO\", () => pm.expect(j.rol).to.eql(\"CAJERO\"));",
+         "pm.collectionVariables.set(\"cajeroNombre\", j.username);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Login del cajero (guarda tokenCajero)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/auth/login",
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"username\": \"{{cajeroNombre}}\",\n  \"password\": \"Clave123\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+         "const j = pm.response.json();",
+         "pm.collectionVariables.set(\"tokenCajero\", j.accessToken);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Cajero consulta su perfil",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{baseUrl}}/api/auth/me",
+      "description": "",
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{tokenCajero}}",
+         "type": "string"
+        }
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+         "const j = pm.response.json();",
+         "pm.test(\"Rol CAJERO\", () => pm.expect(j.rol).to.eql(\"CAJERO\"));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Contraseña actual incorrecta → 400",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/auth/password",
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"passwordActual\": \"incorrecta\",\n  \"passwordNueva\": \"Nueva4567\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{tokenCajero}}",
+         "type": "string"
+        }
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 400\", () => pm.response.to.have.status(400));",
+         "pm.test(\"Explica el motivo\", () => pm.expect(pm.response.json().detail).to.include(\"actual es incorrecta\"));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Contraseña nueva muy corta → 400",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/auth/password",
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"passwordActual\": \"Clave123\",\n  \"passwordNueva\": \"123\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{tokenCajero}}",
+         "type": "string"
+        }
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 400\", () => pm.response.to.have.status(400));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Cambiar contraseña → 200",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/auth/password",
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"passwordActual\": \"Clave123\",\n  \"passwordNueva\": \"Nueva4567\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{tokenCajero}}",
+         "type": "string"
+        }
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+         "const j = pm.response.json();",
+         "pm.test(\"Confirma el cambio\", () => pm.expect(j.mensaje).to.include(\"actualizada\"));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "La contraseña vieja ya no sirve → 401",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/auth/login",
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"username\": \"{{cajeroNombre}}\",\n  \"password\": \"Clave123\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 401\", () => pm.response.to.have.status(401));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "La contraseña nueva sí sirve → 200",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/auth/login",
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"username\": \"{{cajeroNombre}}\",\n  \"password\": \"Nueva4567\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "3. Seguridad",
+   "item": [
+    {
+     "name": "Cajero no puede listar usuarios → 403",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{baseUrl}}/api/usuarios",
+      "description": "",
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{tokenCajero}}",
+         "type": "string"
+        }
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 403\", () => pm.response.to.have.status(403));",
+         "pm.test(\"Mensaje de permisos\", () => pm.expect(pm.response.json().detail).to.include(\"permisos\"));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Cajero no puede crear usuarios → 403",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{baseUrl}}/api/usuarios",
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"username\": \"intruso{{sufijo}}\",\n  \"password\": \"Clave123\",\n  \"nombre\": \"Usuario de Prueba\",\n  \"telefono\": \"987654321\",\n  \"email\": \"intruso{{sufijo}}@tienda.pe\",\n  \"rol\": \"ADMINISTRADOR\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{tokenCajero}}",
+         "type": "string"
+        }
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 403\", () => pm.response.to.have.status(403));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Sin token → 401",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{baseUrl}}/api/usuarios",
+      "description": "",
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 401\", () => pm.response.to.have.status(401));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "/api/v1 con la misma seguridad → 403",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{baseUrl}}/api/v1/usuarios",
+      "description": "",
+      "auth": {
+       "type": "bearer",
+       "bearer": [
+        {
+         "key": "token",
+         "value": "{{tokenCajero}}",
+         "type": "string"
+        }
+       ]
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 403\", () => pm.response.to.have.status(403));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Mi perfil sin token → 401",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{baseUrl}}/api/auth/me",
+      "description": "",
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Responde 401\", () => pm.response.to.have.status(401));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "variable": [
+  {
+   "key": "baseUrl",
+   "value": "http://localhost:8080"
+  },
+  {
+   "key": "adminPassword",
+   "value": "Admin123"
+  },
+  {
+   "key": "token",
+   "value": ""
+  },
+  {
+   "key": "tokenCajero",
+   "value": ""
+  },
+  {
+   "key": "sufijo",
+   "value": ""
+  },
+  {
+   "key": "adminId",
+   "value": ""
+  },
+  {
+   "key": "usuarioId",
+   "value": ""
+  },
+  {
+   "key": "usuarioNombre",
+   "value": ""
+  },
+  {
+   "key": "cajeroNombre",
+   "value": ""
+  }
+ ],
+ "auth": {
+  "type": "bearer",
+  "bearer": [
+   {
+    "key": "token",
+    "value": "{{token}}",
+    "type": "string"
+   }
+  ]
+ }
+}

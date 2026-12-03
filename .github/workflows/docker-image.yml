@@ -4,7 +4,7 @@ on:
   push:
     branches: [ "master" ]
   pull_request:
-    branches: [ "master" ]
+    branches: [ "master", "develop", "qa" ]
   # Boton "Run workflow" en la pestana Actions de GitHub
   workflow_dispatch:
 
